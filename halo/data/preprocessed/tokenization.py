@@ -270,7 +270,9 @@ def tokenize_dataset(
 
     logger.info(f"Tokenizing {split_name} split ({len(dataset)} examples)...")
     # A raw-text bake whose tokenizer carries a batched encoder takes one encode per batch, not one Python call per
-    # document. The features pin the ids' width, which a batch map would otherwise infer as int64.
+    # document. The features pin the ids' width, which a batch map would otherwise infer as int64. A packed bake drops
+    # ``attention_mask`` again in :func:`coordinated_pack`, so it is not built in the first place.
+    carries_mask = not config.pack_sequences
     batch_processor = (
         build_text_row_batch_processor(
             tokenizer=tokenizer,
@@ -278,11 +280,15 @@ def tokenize_dataset(
             text_field=config.text_field,
             append_eos=config.append_eos,
             truncate=not config.pack_sequences,
+            include_mask=carries_mask,
         )
         if config.mode == "text"
         else None
     )
     if batch_processor is not None:
+        columns = {"input_ids": List(Value("int32"))}
+        if carries_mask:
+            columns["attention_mask"] = List(Value("int32"))
         tokenized = coordinated_map(
             dataset,
             batch_processor,
@@ -292,7 +298,7 @@ def tokenize_dataset(
             remove_columns=list(dataset.column_names),
             batched=True,
             batch_size=TEXT_BATCH_ROWS,
-            features=Features({"input_ids": List(Value("int32")), "attention_mask": List(Value("int32"))}),
+            features=Features(columns),
         )
     else:
         tokenized = coordinated_map(

@@ -44,6 +44,9 @@ description: >-
   typed rejection row are the batch's own, so the artifact is unchanged: on the whole 100,000-row sample the
   `input_ids`/`seq_lengths` digests match the base commit byte for byte. A tokenizer with no batched backend (a slow or
   stand-in tokenizer) keeps the per-row map, and a fast backend missing `encode_batch_fast` fails loud naming the pin.
+  A bake that packs also stops building `attention_mask` at all, since `coordinated_pack` drops that column again: a
+  rejected row is then written as no ids, which the row filter refuses by content exactly as the all-zero mask made it
+  refuse the typed rejection row, and a padded bake keeps the mask it trains on.
   Second, `tokenize_dataset`'s rejection pass no longer rewrites the corpus when it would drop nothing: `_drops_no_row`
   reads the two Arrow columns `is_valid_example` tests and, only when it proves every row passes, skips the filter that
   otherwise re-reads and re-writes every Arrow table. It is conservative by construction — a null or empty mask, empty
@@ -84,26 +87,26 @@ run:
 result:
   metric: "input rows per second over the whole pinned FineWeb-Edu sample, on 16 pinned CPUs"        # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "rows/s"
-  baseline: 2641.4  # headline number WITHOUT your change (base commit, or the base model)
-  value: 3835.7     # the same WITH it
+  baseline: 2790.8  # headline number WITHOUT your change (base commit, or the base model)
+  value: 3897.4     # the same WITH it
   repeats: 3        # how many times you measured each side. At least 3.
   seed: null
   conditions: >-    # anything else that fixes the measurement: batch size, context length, sampling settings
     reference row muse-glimmer-30b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map
     workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3
-    interleaved repeats per side, base 2edfc96f20515d17341b90bbee25ac3186076df2, gain 1.4521 (+45.21%). Not measured:
+    interleaved repeats per side, base 2edfc96f20515d17341b90bbee25ac3186076df2, gain 1.3965 (+39.65%). Not measured:
     none. Checks passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to
-    exit, the median base/head and the head's warm-up launch: whole sample 47.3/35.6, 36.1. Seconds the head's median
-    saves in the clock and from launch to exit: whole sample 11.8/11.7. The head's warm-up launch in the clock over
-    its measured median: whole sample 0.98. CPU seconds in the clock per pinned CPU and second, the median base/head:
-    whole sample 0.75/0.73 by process tree, 0.75/0.73 by cgroup. The host was shared and busy during the run, so the
-    rates are provisional and the ratio is the number that holds.
+    exit, the median base/head and the head's warm-up launch: whole sample 46.1/35.7, 35.5. Seconds the head's median
+    saves in the clock and from launch to exit: whole sample 10.2/10.4. The head's warm-up launch in the clock over
+    its measured median: whole sample 1.00. CPU seconds in the clock per pinned CPU and second, the median base/head:
+    whole sample 0.79/0.72 by process tree. The host was shared and busy during the run, so the rates are provisional
+    and the ratio is the number that holds.
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
   points:           # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
-    - {label: "whole sample", baseline: 2641.4, value: 3835.7}
+    - {label: "whole sample", baseline: 2790.8, value: 3897.4}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -187,6 +190,12 @@ notes: >-           # free form: anything else the judges should know
   Measured with the reference row's own command, in the Halo 1.3.0 image, on one host with 16 pinned CPUs and no GPU
   visible. The base and the head ran in the same job, interleaved, one discarded warm-up launch per side, so the
   ratio does not depend on the host. `compare.py report` printed the block above; every check passed on every repeat.
+  The change is the raw-text tokenize path, not one model's, so it was measured on the tokenization rows of three
+  further tokenizer families in the same way, same base commit, each passing inputs, batch_digests, cold_launches and
+  whole_launch: gpt-oss-20b 3,175,923.9 to 4,639,778.0 text-tokens/s (1.461), gemma4-26b-a4b 3,305,712.6 to
+  5,896,778.5 (1.784), and mistral-small-4 3,482,401.3 to 5,085,489.4 (1.460). Those are the tokenization category's
+  rows, not this category's, so they stand as evidence that the ids are unchanged elsewhere rather than as points of
+  this submission's result.
 limitations: >-     # free form: where it does not help, what it costs, what you did not test
   The host was shared and saturated during the measurement, which lowers both sides' rates and widens their scatter,
   so the absolute rows/s are provisional and only the ratio is worth reading. `run.hardware` is left empty because
