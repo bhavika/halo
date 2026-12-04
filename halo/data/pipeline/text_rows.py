@@ -29,6 +29,10 @@ _TEXT_RENDER_KNOBS = (
     *TEMPLATE_COLUMN_KNOBS,
 )
 
+# Documents a raw-text batch map encodes per call: one encode_batch_fast over this many texts amortizes the call and
+# keeps the batch's ids small enough to sit beside the Arrow write of the batch before it.
+TEXT_BATCH_ROWS = 8_000
+
 
 def text_render_kwargs(args) -> dict[str, Any]:
     """One dict for a text renderer and its map-cache key, so the key cannot miss a knob the render reads."""
@@ -180,3 +184,53 @@ def build_text_row_processor(
         return {"input_ids": ids, "attention_mask": [1] * len(ids)}
 
     return process_row
+
+
+def build_text_row_batch_processor(
+    tokenizer: PreTrainedTokenizer,
+    max_length: int,
+    text_field: str = "text",
+    append_eos: bool = True,
+    truncate: bool = True,
+) -> Callable[[dict[str, list[Any]]], dict[str, list[Any]]] | None:
+    """The rows of :func:`build_text_row_processor`, over a batch: the same ids, EOS and typed rejection row, with the
+    tokenizer backend's own batched encoder over the batch's texts in place of one Python call per document. The
+    backend's encoder is the same one the per-row call reaches, so a batch's rows keep their ids bit for bit. None
+    for a tokenizer with no batched encoder, which the caller maps per row."""
+    eos_id = tokenizer.eos_token_id
+    backend = getattr(tokenizer, "backend_tokenizer", None)
+    if backend is None:
+        # A slow or stand-in tokenizer has no batched encoder: the caller takes the per-row map, as it always did.
+        return None
+    if not hasattr(backend, "encode_batch_fast"):
+        raise NotImplementedError(
+            f"the raw-text batch map needs tokenizers' encode_batch_fast, which {type(backend).__name__} does not "
+            "provide; pin tokenizers>=0.23.1"
+        )
+    none_example = build_rejection_row()
+    add_eos = append_eos and eos_id is not None
+    # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
+    cap = max_length - 1 if add_eos else max_length
+
+    def process_batch(batch: dict[str, list[Any]]) -> dict[str, list[Any]]:
+        texts = batch.get(text_field)
+        if texts is None:  # a missing column rejects every row, as a row's own None text does
+            size = len(next(iter(batch.values()), ()))
+            return {
+                "input_ids": [none_example["input_ids"]] * size,
+                "attention_mask": [none_example["attention_mask"]] * size,
+            }
+        kept = [index for index, text in enumerate(texts) if isinstance(text, str) and text]
+        encodings = backend.encode_batch_fast([texts[index] for index in kept], add_special_tokens=False)
+        input_ids = [none_example["input_ids"] for _ in texts]
+        attention_mask = [none_example["attention_mask"] for _ in texts]
+        for index, encoding in zip(kept, encodings, strict=True):
+            ids = encoding.ids
+            if truncate and len(ids) > cap:
+                ids = ids[:cap]
+            if add_eos:
+                ids = ids + [eos_id]
+            input_ids[index], attention_mask[index] = ids, [1] * len(ids)
+        return {"input_ids": input_ids, "attention_mask": attention_mask}
+
+    return process_batch
