@@ -12,7 +12,7 @@ from halo.data.pipeline.coordinated_map import coordinated_map_and_filter
 from halo.data.pipeline.rejected_rows import blank_conversation, build_rejection_row, is_valid_example
 from halo.data.pipeline.text_rows import build_chat_row_processor
 from halo.data.preprocessed.metadata import PreprocessingConfig
-from halo.data.preprocessed.tokenization import tokenize_dataset, tokenize_vlm_dataset
+from halo.data.preprocessed.tokenization import _drops_no_row, tokenize_dataset, tokenize_vlm_dataset
 from halo.data.turn_markers import resolve_eos_token_ids
 from scripts.training.grpo.online import build_rlvr_row_fn
 from tests.common.vlm_fakes import FakeVLMProcessorBase
@@ -318,6 +318,40 @@ def test_tokenize_vlm_dataset_survives_all_rejected_writer_batch():
         assert row["pixel_values"] is None  # text-only rows keep nullable vision columns
     # The pinned schema decides the Arrow types; batch inference would call pixel_values null here.
     assert not pa.types.is_null(tokenized.data.schema.field("pixel_values").type)
+
+
+def _rows(input_ids: list, masks: list) -> Dataset:
+    """A tokenize-stage table with the bake's own column types."""
+    return Dataset(
+        pa.table(
+            {
+                "input_ids": pa.array(input_ids, type=pa.list_(pa.int32())),
+                "attention_mask": pa.array(masks, type=pa.list_(pa.int32())),
+            }
+        )
+    )
+
+
+def test_the_clean_split_probe_never_skips_the_filter_over_a_rejected_row():
+    """``_drops_no_row`` licenses skipping the filter pass, so it must never call a split clean that the filter would
+    drop a row from. Each shape below is one the row maps write and ``is_valid_example`` refuses."""
+    refused = {
+        "all-zero mask": ([[1, 2]], [[0, 0]]),
+        "empty mask": ([[1, 2]], [[]]),
+        "no ids": ([[]], [[1]]),
+        "null ids": ([None], [[1]]),
+    }
+    for shape, (input_ids, masks) in refused.items():
+        assert not _drops_no_row(_rows(input_ids, masks)), f"claimed clean with a {shape} row"
+    # A rejected row beside valid ones is the drift this guards: the pair must not read as clean.
+    assert not _drops_no_row(_rows([[1, 2], [3]], [[1, 1], [0]]))
+
+
+def test_the_clean_split_probe_accepts_a_split_the_filter_keeps_whole():
+    """The split this skip is for: every row passes the predicate, so the filter would rewrite it unchanged."""
+    clean = _rows([[1, 2], [3]], [[1, 1], [1]])
+    assert all(is_valid_example(row) for row in clean)
+    assert _drops_no_row(clean)
 
 
 if __name__ == "__main__":

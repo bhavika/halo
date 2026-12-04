@@ -31,7 +31,7 @@ track: "opt-meta"
 partner_tracks: []
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: "Batched raw-text tokenization encodes a whole Arrow batch in the tokenizer backend instead of one Python call per document"
+title: "Raw-text bakes encode a whole Arrow batch per backend call and skip the rejection pass that would drop nothing"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
 description: >-
@@ -44,7 +44,11 @@ description: >-
   typed rejection row are the batch's own, so the artifact is unchanged: on the whole 100,000-row sample the
   `input_ids`/`seq_lengths` digests match the base commit byte for byte. A tokenizer with no batched backend (a slow or
   stand-in tokenizer) keeps the per-row map, and a fast backend missing `encode_batch_fast` fails loud naming the pin.
-  The chat and VLM bakes are untouched.
+  Second, `tokenize_dataset`'s rejection pass no longer rewrites the corpus when it would drop nothing: `_drops_no_row`
+  reads the two Arrow columns `is_valid_example` tests and, only when it proves every row passes, skips the filter that
+  otherwise re-reads and re-writes every Arrow table. It is conservative by construction — a null or empty mask, empty
+  ids, or a missing column all send the split through the unchanged filter — and a test holds it to the predicate it
+  mirrors. The chat and VLM bakes are untouched.
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -68,7 +72,7 @@ run:
   config: "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml"        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
   hardware: ""      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: 0.7      # how long the command takes on that hardware
+  minutes: 0.6      # how long the command takes on that hardware
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -80,25 +84,26 @@ run:
 result:
   metric: "input rows per second over the whole pinned FineWeb-Edu sample, on 16 pinned CPUs"        # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "rows/s"
-  baseline: 2586.3  # headline number WITHOUT your change (base commit, or the base model)
-  value: 3110.5     # the same WITH it
+  baseline: 2641.4  # headline number WITHOUT your change (base commit, or the base model)
+  value: 3835.7     # the same WITH it
   repeats: 3        # how many times you measured each side. At least 3.
   seed: null
   conditions: >-    # anything else that fixes the measurement: batch size, context length, sampling settings
     reference row muse-glimmer-30b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map
     workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3
-    interleaved repeats per side, base 2edfc96f20515d17341b90bbee25ac3186076df2, gain 1.2027 (+20.27%). Not measured:
+    interleaved repeats per side, base 2edfc96f20515d17341b90bbee25ac3186076df2, gain 1.4521 (+45.21%). Not measured:
     none. Checks passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to
-    exit, the median base/head and the head's warm-up launch: whole sample 48.2/41.4, 83.4. Seconds the head's median
-    saves in the clock and from launch to exit: whole sample 6.5/6.8. CPU seconds in the clock per pinned CPU and
-    second, the median base/head: whole sample 0.73/0.71 by process tree. The host was shared and busy during the
-    run, so the rates are provisional and the ratio is the number that holds.
+    exit, the median base/head and the head's warm-up launch: whole sample 47.3/35.6, 36.1. Seconds the head's median
+    saves in the clock and from launch to exit: whole sample 11.8/11.7. The head's warm-up launch in the clock over
+    its measured median: whole sample 0.98. CPU seconds in the clock per pinned CPU and second, the median base/head:
+    whole sample 0.75/0.73 by process tree, 0.75/0.73 by cgroup. The host was shared and busy during the run, so the
+    rates are provisional and the ratio is the number that holds.
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
   points:           # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
-    - {label: "whole sample", baseline: 2586.3, value: 3110.5}
+    - {label: "whole sample", baseline: 2641.4, value: 3835.7}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -188,7 +193,11 @@ limitations: >-     # free form: where it does not help, what it costs, what you
   this host's GPU is an RTX 5060 Ti, a type the manifest does not list, and the row records no GPU. Only the raw-text
   bake changes: the chat and VLM bakes and the packed-artifact consumers are untouched. The gain is bounded by the
   encode itself, which now runs inside the batch map's forked workers rather than one process driving the backend's
-  thread pool; a single process with that pool measured slower here under contention, and is not covered.
+  thread pool; a single process with that pool measured slower here under contention, and is not covered. The
+  rejection skip only pays on a split that drops nothing, which is this row's case (0 of 100,000 rows): a split that
+  does hold rejected rows pays the column pass and then the filter it still needs, so it is not faster there. The
+  batch-map `batch_size` was swept at 500 to 8,000 rows and is not a lever, every value landing within this host's
+  noise, so it is left at its default.
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.

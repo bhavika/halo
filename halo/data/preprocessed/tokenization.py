@@ -5,6 +5,8 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
+import pyarrow.compute as pc
 import torch
 from datasets import Dataset, Features, List, Value
 from jinja2 import TemplateError
@@ -109,6 +111,32 @@ def resolve_label_eos_token_ids(config: PreprocessingConfig, tokenizer: PreTrain
     return resolve_eos_token_ids(tokenizer, hf_config, generation_config)
 
 
+def _drops_no_row(tokenized: Dataset) -> bool:
+    """Whether :func:`is_valid_example` holds for every row, read off the two Arrow columns it tests: a row with no
+    ``input_ids``, and a row whose ``attention_mask`` is all zeros. A row map writes one of those for a rejected row
+    and neither for a kept one, so proving both absent proves the filter below would drop nothing and rewrite the
+    whole corpus's Arrow tables for no change. False whenever the columns do not settle it."""
+    if "input_ids" not in tokenized.column_names:
+        return False
+    ids = tokenized.data.column("input_ids").combine_chunks()
+    if ids.null_count:
+        return False
+    if (pc.list_value_length(ids).to_numpy(zero_copy_only=False) == 0).any():
+        return False
+    if "attention_mask" not in tokenized.column_names:
+        return True
+    mask = tokenized.data.column("attention_mask").combine_chunks()
+    # A null mask is what ``row.get`` reads as None, which the filter keeps; prove nothing about it.
+    if mask.null_count:
+        return False
+    offsets = mask.offsets.to_numpy()
+    # An empty mask fails ``any(mask)`` too, so the filter would drop that row.
+    if (np.diff(offsets) == 0).any():
+        return False
+    # Every mask holds an element, so the offsets strictly increase and each row's sum is its slice's.
+    return bool((np.add.reduceat(mask.values.to_numpy(zero_copy_only=False), offsets[:-1]) > 0).all())
+
+
 def _drop_rejected_rows(
     tokenized: Dataset,
     config: PreprocessingConfig,
@@ -120,11 +148,15 @@ def _drop_rejected_rows(
 ) -> Dataset:
     """Refuses a split that lost every row: a config error, and ``cause`` names the ones that apply to ``stage``."""
     original_len = len(tokenized)
-    tokenized = coordinated_filter(
-        tokenized,
-        is_valid_example,
-        desc=f"filtering {split_name}",
-        num_proc=resolve_map_num_proc(config.num_proc),
+    tokenized = (
+        tokenized
+        if _drops_no_row(tokenized)
+        else coordinated_filter(
+            tokenized,
+            is_valid_example,
+            desc=f"filtering {split_name}",
+            num_proc=resolve_map_num_proc(config.num_proc),
+        )
     )
     filtered_len = len(tokenized)
 
