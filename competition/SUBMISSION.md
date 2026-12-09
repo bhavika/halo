@@ -28,13 +28,15 @@ truncation and the types are the batch's own, so the artifact is unchanged: on t
 ## Result
 
 `muse-glimmer-30b-data-processing-cpu16`, 3 interleaved repeats per side, base commit
-`2edfc96f20515d17341b90bbee25ac3186076df2`, measured in the same job on a 16-CPU host with no GPU visible:
-**2,597.5 → 3,942.1 rows/s, 1.5176× (+51.76%)**, every check passing on every repeat (inputs, batch_digests,
-cold_launches, whole_launch).
+`2edfc96f20515d17341b90bbee25ac3186076df2`, in the Halo 1.3.0 image on a dedicated node (28 physical AMD EPYC 7763
+cores, 16 pinned, no simultaneous threading): **2,243.2 → 3,519.8 rows/s, 1.5691× (+56.91%)**, every check passing on
+every repeat (inputs, batch_digests, cold_launches, whole_launch).
 
-- whole sample: 2,597.5 → 3,942.1 rows/s
+- whole sample: 2,243.2 → 3,519.8 rows/s
 
-The row is CPU-only, so `run.hardware` in the manifest is empty: there is no GPU type to name.
+The same two commits measured again on the participant's desktop (8 physical cores, two threads each) gave 2,597.5 →
+3,942.1 rows/s, 1.5176×, so the gain holds across two hosts while each host's absolute rates are its own. The row is
+CPU-only, so `run.hardware` in the manifest is empty: there is no GPU type to name.
 
 ## How to reproduce
 
@@ -43,8 +45,8 @@ python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-data-pro
 ```
 
 One node with 16 CPUs pinned; no GPU. Measured in the Halo 1.3.0 image, the release `base_commit` is on. The command
-takes about 2.5 minutes warm and about 5.5 on the first run, which downloads the sample: one cold launch per side over
-the whole pinned FineWeb-Edu sample. Run on both sides, it prints the same `batch_digests_sha256` twice.
+takes a few minutes: one cold launch per side over the whole pinned FineWeb-Edu sample. Run on both sides, it prints the
+same `batch_digests_sha256` twice.
 
 ## What it builds on
 
