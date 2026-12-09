@@ -1,0 +1,221 @@
+/usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+  _cpu_device_warning()
+2026-12-09 03:31:06,564 INFO Loading tokenizer from /home/bhavika/.local/share/halo-scratch/hf/hub/models--mistralai--Mistral-Small-4-119B-2603/snapshots/a11f36bebf709121056b1dbcc943d1c6afbe494d
+[INFO|configuration_utils.py:1035] 2026-12-09 03:31:06,564 >> loading configuration file /home/bhavika/.local/share/halo-scratch/hf/hub/models--mistralai--Mistral-Small-4-119B-2603/snapshots/a11f36bebf709121056b1dbcc943d1c6afbe494d/config.json
+[INFO|configuration_utils.py:1109] 2026-12-09 03:31:06,573 >> Model config Mistral3Config {
+  "architectures": [
+    "Mistral3ForConditionalGeneration"
+  ],
+  "dtype": "bfloat16",
+  "image_token_index": 10,
+  "model_type": "mistral3",
+  "multimodal_projector_bias": false,
+  "projector_hidden_act": "gelu",
+  "quantization_config": {
+    "activation_scheme": "static",
+    "dequantize": false,
+    "modules_to_not_convert": [
+      "model.vision_tower",
+      "model.multi_modal_projector",
+      "lm_head"
+    ],
+    "quant_method": "fp8",
+    "weight_block_size": null
+  },
+  "spatial_merge_size": 2,
+  "text_config": {
+    "attention_bias": false,
+    "attention_dropout": 0.0,
+    "bos_token_id": 1,
+    "eos_token_id": 2,
+    "first_k_dense_replace": 0,
+    "head_dim": 128,
+    "hidden_act": "silu",
+    "hidden_size": 4096,
+    "initializer_range": 0.02,
+    "intermediate_size": 12288,
+    "kv_lora_rank": 256,
+    "max_position_embeddings": 1048576,
+    "mlp_bias": false,
+    "model_type": "mistral4",
+    "moe_intermediate_size": 2048,
+    "n_group": 1,
+    "n_routed_experts": 128,
+    "n_shared_experts": 1,
+    "norm_topk_prob": true,
+    "num_attention_heads": 32,
+    "num_experts_per_tok": 4,
+    "num_hidden_layers": 36,
+    "num_key_value_heads": 32,
+    "output_router_logits": false,
+    "pad_token_id": 11,
+    "pretraining_tp": 1,
+    "q_lora_rank": 1024,
+    "qk_head_dim": 128,
+    "qk_nope_head_dim": 64,
+    "qk_rope_head_dim": 64,
+    "rms_norm_eps": 1e-06,
+    "rope_interleave": true,
+    "rope_parameters": {
+      "beta_fast": 32.0,
+      "beta_slow": 1.0,
+      "factor": 128.0,
+      "llama_4_scaling_beta": 0.1,
+      "mscale": 1.0,
+      "mscale_all_dim": 1.0,
+      "original_max_position_embeddings": 8192,
+      "partial_rotary_factor": 0.5,
+      "rope_theta": 10000.0,
+      "rope_type": "yarn",
+      "type": "yarn"
+    },
+    "routed_scaling_factor": 1.0,
+    "sliding_window": null,
+    "tie_word_embeddings": false,
+    "topk_group": 1,
+    "use_cache": true,
+    "v_head_dim": 128,
+    "vocab_size": 131072
+  },
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "vision_config": {
+    "attention_dropout": 0.0,
+    "head_dim": 64,
+    "hidden_act": "silu",
+    "hidden_size": 1024,
+    "image_size": 1540,
+    "initializer_range": 0.02,
+    "intermediate_size": 4096,
+    "model_type": "pixtral",
+    "num_attention_heads": 16,
+    "num_channels": 3,
+    "num_hidden_layers": 24,
+    "patch_size": 14,
+    "rope_parameters": {
+      "rope_theta": 10000.0,
+      "rope_type": "axial"
+    }
+  },
+  "vision_feature_layer": -1
+}
+
+2026-12-09 03:31:06,965 INFO Tokenizer vocab size: 131072
+2026-12-09 03:31:06,965 INFO Pad token: <pad>
+2026-12-09 03:31:06,965 INFO EOS token: </s>
+2026-12-09 03:31:06,965 INFO Loading dataset from /home/bhavika/.local/share/halo-scratch/ref-tip/mistral-small-4-tokenization-cpu16/results/mistral-small-4-tokenization-cpu16/sample/head-1/input/HuggingFaceFW--fineweb-edu-87f09149ef47-100000.parquet
+2026-12-09 03:31:06,965 INFO Loading dataset from local file: /home/bhavika/.local/share/halo-scratch/ref-tip/mistral-small-4-tokenization-cpu16/results/mistral-small-4-tokenization-cpu16/sample/head-1/input/HuggingFaceFW--fineweb-edu-87f09149ef47-100000.parquet
+Generating train split: 0 examples [00:00, ? examples/s]Generating train split: 100000 examples [00:00, 128317.19 examples/s]Generating train split: 100000 examples [00:00, 126328.07 examples/s]
+2026-12-09 03:31:07,867 INFO   train: 100000 examples
+2026-12-09 03:31:07,867 INFO     columns: ['id', 'text']
+2026-12-09 03:31:07,867 INFO Tokenizing train split (100000 examples)...
+2026-12-09 03:31:07,868 WARNING Dataset-map cache fingerprint for build_text_row_batch_processor.<locals>.process_batch skips a value of type Tokenizer it cannot fingerprint — changes to that value will NOT invalidate the cache. If it affects the map output, thread it through cache_key_extras.
+2026-12-09 03:31:07,868 WARNING Dataset-map cache fingerprint for build_text_row_batch_processor.<locals>.process_batch skips a value of type dict it cannot fingerprint — changes to that value will NOT invalidate the cache. If it affects the map output, thread it through cache_key_extras.
+2026-12-09 03:31:07,868 INFO [map operation (tokenizing train)] Main (rank 0)...
+tokenizing train (num_proc=16):   0%|          | 0/100000 [00:00<?, ? examples/s]tokenizing train (num_proc=16):   6%|▋         | 6250/100000 [00:15<03:58, 393.15 examples/s]tokenizing train (num_proc=16):  12%|█▎        | 12500/100000 [00:16<01:32, 942.87 examples/s]tokenizing train (num_proc=16):  19%|█▉        | 18750/100000 [00:16<00:48, 1665.60 examples/s]tokenizing train (num_proc=16):  25%|██▌       | 25000/100000 [00:16<00:28, 2593.68 examples/s]tokenizing train (num_proc=16):  38%|███▊      | 37500/100000 [00:17<00:12, 4893.52 examples/s]tokenizing train (num_proc=16):  44%|████▍     | 43750/100000 [00:17<00:08, 6495.34 examples/s]tokenizing train (num_proc=16):  50%|█████     | 50000/100000 [00:17<00:06, 7896.87 examples/s]tokenizing train (num_proc=16):  62%|██████▎   | 62500/100000 [00:17<00:02, 13515.15 examples/s]tokenizing train (num_proc=16):  69%|██████▉   | 68750/100000 [00:18<00:02, 15436.18 examples/s]tokenizing train (num_proc=16):  88%|████████▊ | 87500/100000 [00:18<00:00, 23827.96 examples/s]tokenizing train (num_proc=16):  94%|█████████▍| 93750/100000 [00:18<00:00, 25440.85 examples/s]tokenizing train (num_proc=16): 100%|██████████| 100000/100000 [00:19<00:00, 22953.28 examples/s]tokenizing train (num_proc=16): 100%|██████████| 100000/100000 [00:19<00:00, 5202.63 examples/s] 
+2026-12-09 03:31:27,167 INFO [map operation (tokenizing train)] Main (rank 0) completed
+2026-12-09 03:31:27,449 INFO Filtered out 0/100000 examples (0.0%) rejected during tokenization of 'train' (rows over max_length=4096)
+2026-12-09 03:31:28,256 INFO Loading tokenizer from /home/bhavika/.local/share/halo-scratch/hf/hub/models--mistralai--Mistral-Small-4-119B-2603/snapshots/a11f36bebf709121056b1dbcc943d1c6afbe494d
+[INFO|configuration_utils.py:1035] 2026-12-09 03:31:28,258 >> loading configuration file /home/bhavika/.local/share/halo-scratch/hf/hub/models--mistralai--Mistral-Small-4-119B-2603/snapshots/a11f36bebf709121056b1dbcc943d1c6afbe494d/config.json
+[INFO|configuration_utils.py:1109] 2026-12-09 03:31:28,262 >> Model config Mistral3Config {
+  "architectures": [
+    "Mistral3ForConditionalGeneration"
+  ],
+  "dtype": "bfloat16",
+  "image_token_index": 10,
+  "model_type": "mistral3",
+  "multimodal_projector_bias": false,
+  "projector_hidden_act": "gelu",
+  "quantization_config": {
+    "activation_scheme": "static",
+    "dequantize": false,
+    "modules_to_not_convert": [
+      "model.vision_tower",
+      "model.multi_modal_projector",
+      "lm_head"
+    ],
+    "quant_method": "fp8",
+    "weight_block_size": null
+  },
+  "spatial_merge_size": 2,
+  "text_config": {
+    "attention_bias": false,
+    "attention_dropout": 0.0,
+    "bos_token_id": 1,
+    "eos_token_id": 2,
+    "first_k_dense_replace": 0,
+    "head_dim": 128,
+    "hidden_act": "silu",
+    "hidden_size": 4096,
+    "initializer_range": 0.02,
+    "intermediate_size": 12288,
+    "kv_lora_rank": 256,
+    "max_position_embeddings": 1048576,
+    "mlp_bias": false,
+    "model_type": "mistral4",
+    "moe_intermediate_size": 2048,
+    "n_group": 1,
+    "n_routed_experts": 128,
+    "n_shared_experts": 1,
+    "norm_topk_prob": true,
+    "num_attention_heads": 32,
+    "num_experts_per_tok": 4,
+    "num_hidden_layers": 36,
+    "num_key_value_heads": 32,
+    "output_router_logits": false,
+    "pad_token_id": 11,
+    "pretraining_tp": 1,
+    "q_lora_rank": 1024,
+    "qk_head_dim": 128,
+    "qk_nope_head_dim": 64,
+    "qk_rope_head_dim": 64,
+    "rms_norm_eps": 1e-06,
+    "rope_interleave": true,
+    "rope_parameters": {
+      "beta_fast": 32.0,
+      "beta_slow": 1.0,
+      "factor": 128.0,
+      "llama_4_scaling_beta": 0.1,
+      "mscale": 1.0,
+      "mscale_all_dim": 1.0,
+      "original_max_position_embeddings": 8192,
+      "partial_rotary_factor": 0.5,
+      "rope_theta": 10000.0,
+      "rope_type": "yarn",
+      "type": "yarn"
+    },
+    "routed_scaling_factor": 1.0,
+    "sliding_window": null,
+    "tie_word_embeddings": false,
+    "topk_group": 1,
+    "use_cache": true,
+    "v_head_dim": 128,
+    "vocab_size": 131072
+  },
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "vision_config": {
+    "attention_dropout": 0.0,
+    "head_dim": 64,
+    "hidden_act": "silu",
+    "hidden_size": 1024,
+    "image_size": 1540,
+    "initializer_range": 0.02,
+    "intermediate_size": 4096,
+    "model_type": "pixtral",
+    "num_attention_heads": 16,
+    "num_channels": 3,
+    "num_hidden_layers": 24,
+    "patch_size": 14,
+    "rope_parameters": {
+      "rope_theta": 10000.0,
+      "rope_type": "axial"
+    }
+  },
+  "vision_feature_layer": -1
+}
+
+2026-12-09 03:31:28,652 INFO Tokenizer vocab size: 131072
+2026-12-09 03:31:28,652 INFO Pad token: <pad>
+2026-12-09 03:31:28,652 INFO EOS token: </s>
+[preparation] RESULT {"tokens_per_second": 5010134.474207192, "content_sha256": "2302182d59ddcbff38381957cfbe464e72e473f94ac58835da16a0c783154a82", "workers": 16}

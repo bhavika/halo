@@ -265,7 +265,7 @@ A second run to an output exits before the input loads while another bakes it wi
 (the lock sits beside the scratch directory). Bakes of one output from hosts with different caches are not
 serialized.
 
-Each tokenize, filter, label and pack step writes a full copy of the corpus. The tool writes them to a
+Each tokenize, filter, label and pack step that runs writes a full copy of the corpus. The tool writes them to a
 scratch directory under `HF_DATASETS_CACHE`, removed when the bake ends, so peak disk there is those
 copies, plus the baked dataset for an S3 or Hub output. The directory is named after `--output`, so a rerun to the same
 output first removes the copies a killed bake left there. Completion-only labels are stored at the integer
@@ -275,10 +275,17 @@ A map's callable is pickled once per map, not per worker task (`_PickledOnceCall
 `halo/data/pipeline/coordinated_map.py`), so a 190-worker bake of `HuggingFaceH4/ultrachat_200k` takes 69 s as chat
 rows and 50 s as packed text.
 
+A `--mode text` bake encodes a batch of documents per backend call (`build_text_row_batch_processor`, over the
+tokenizer backend's own `encode_batch_fast`), instead of re-entering the tokenizer's Python wrapper once per document;
+the ids, the EOS and the truncation are the per-document call's, and a tokenizer with no batched backend keeps the
+per-document map. The filter after that map runs only when a row is rejected: `_drops_no_row` reads the `input_ids` and
+`attention_mask` columns and, when they prove every row passes, leaves the split as the tokenize step wrote it.
+
 The pack runs on the `--num_proc` workers too. TRL packs each 1000-row batch on its own, so every worker
 packs whole batches and the artifact holds the same rows at any worker count. Packed rows store no
-`attention_mask` (the packing collator builds its own and drops it), so a packed full-sequence text artifact
-holds `input_ids` and `seq_lengths` alone, about 4 bytes per token.
+`attention_mask`: a bake that packs does not build that column, which the pack drops again, so a packed full-sequence
+text artifact holds `input_ids` and `seq_lengths` alone, about 4 bytes per token. A rejected row is then written as no
+ids, which the row filter refuses by content exactly as the all-zero mask made it refuse the typed rejection row.
 
 Hub and S3 `--overwrite` both delete the marker first and re-upload it after the payload, so an
 interrupted upload reads as raw (a loud failure) instead of as a silently truncated preprocessed

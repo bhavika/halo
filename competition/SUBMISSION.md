@@ -1,8 +1,5 @@
 # Submission
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
-
 ## Track
 
 - Track: opt-meta
@@ -15,12 +12,29 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+The raw-text bake tokenized one document per Python call: `tokenize_dataset` mapped
+`build_text_row_processor` over the corpus, so every row re-entered the tokenizer's Python wrapper for a single
+string. `halo/data/pipeline/text_rows.py` adds `build_text_row_batch_processor`, which encodes a whole batch of the
+batch map's texts in one `backend_tokenizer.encode_batch_fast` call over the backend's own buffers, and
+`halo/data/preprocessed/tokenization.py` routes `mode: text` through it with `batched=True` and explicit `int32`
+features, so the artifact keeps the Arrow types a batch map would otherwise widen to `int64`. The rejection pass after
+that map no longer rewrites the corpus when `_drops_no_row` proves every row passes: it reads the two Arrow columns
+`is_valid_example` tests, and a null, an empty mask, empty ids or a missing column sends the split through the
+unchanged filter. A bake that packs also stops building `attention_mask`, which `coordinated_pack` drops again, and
+writes a rejected row as no ids, which the filter refuses by content. The rows, the EOS each document gets, the
+truncation and the types are the batch's own, so the artifact is unchanged: on the whole 100,000-row sample the
+`input_ids`/`seq_lengths` digests match the base commit byte for byte.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+`muse-glimmer-30b-data-processing-cpu16`, 3 interleaved repeats per side, base commit
+`2edfc96f20515d17341b90bbee25ac3186076df2`, measured in the same job on a 16-CPU host with no GPU visible:
+**2,597.5 → 3,942.1 rows/s, 1.5176× (+51.76%)**, every check passing on every repeat (inputs, batch_digests,
+cold_launches, whole_launch).
+
+- whole sample: 2,597.5 → 3,942.1 rows/s
+
+The row is CPU-only, so `run.hardware` in the manifest is empty: there is no GPU type to name.
 
 ## How to reproduce
 
@@ -28,18 +42,22 @@ count, model, sequence length, batch size, seed, repeats. Then one line per meas
 python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-data-processing-cpu16
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+One node with 16 CPUs pinned; no GPU. Measured in the Halo 1.3.0 image, the release `base_commit` is on. The command
+takes about 3 minutes: one cold launch per side over the whole pinned FineWeb-Edu sample.
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+Nothing. The change is written here, on the base commit, with no other published work reused.
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Only the raw-text (`mode: text`) bake changes; the chat and VLM bakes are untouched. The rejection-pass skip pays only
+on a split that drops nothing, which is this row's case; a split holding rejected rows pays the column pass and then
+the filter it still needs. A tokenizer with no batched backend keeps the per-row map, and a fast backend missing
+`encode_batch_fast` fails loud rather than silently taking another path. The measurement is CPU-only on one host, with
+no GPU and no multi-node run, and the gain is bounded by the encode itself, which now runs inside the batch map's
+forked workers.
 
 ## Acknowledgment
-
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
 
 - Rules read and accepted by: @bhavika, 2026-12-01
