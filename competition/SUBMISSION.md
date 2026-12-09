@@ -43,7 +43,8 @@ python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-data-pro
 ```
 
 One node with 16 CPUs pinned; no GPU. Measured in the Halo 1.3.0 image, the release `base_commit` is on. The command
-takes about 3 minutes: one cold launch per side over the whole pinned FineWeb-Edu sample.
+takes about 2.5 minutes warm and about 5.5 on the first run, which downloads the sample: one cold launch per side over
+the whole pinned FineWeb-Edu sample. Run on both sides, it prints the same `batch_digests_sha256` twice.
 
 ## What it builds on
 
