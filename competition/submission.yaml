@@ -203,7 +203,8 @@ notes: >-           # free form: anything else the judges should know
 limitations: >-     # free form: where it does not help, what it costs, what you did not test
   The measurement is CPU-only, on the participant's own 16-CPU host, otherwise idle during the run, so the rates are
   that host's rather than a dedicated benchmark machine's. The row records no GPU, so `run.hardware` is left empty:
-  the host's own card is an RTX 5060 Ti, which the manifest does not list, and nothing of this change ran on it. Only the raw-text
+  the host's own card is an RTX 5060 Ti, which the manifest does not list, and nothing of this change ran on it.
+  `run.gpus` is the manifest's minimum allocation, not a requirement of the command, which runs on 16 CPUs alone. Only the raw-text
   bake changes: the chat and VLM bakes and the packed-artifact consumers are untouched. The gain is bounded by the
   encode itself, which now runs inside the batch map's forked workers rather than one process driving the backend's
   thread pool; a single process with that pool measured slower here under contention, and is not covered. The
